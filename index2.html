@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador Farmacia: Medicamentos Reales</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes shake {
+            0%, 100! { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            50% { transform: translateX(5px); }
+            75% { transform: translateX(-5px); }
+        }
+        .shake-animation { animation: shake 0.4s ease-in-out; }
+        
+        .med-box-vertical {
+            width: 50px;
+            height: 180px;
+            writing-mode: vertical-rl;
+            text-orientation: mixed;
+            transition: all 0.3s ease;
+            box-shadow: 2px 0 5px rgba(0,0,0,0.1);
+        }
+
+        .drawer-tray::-webkit-scrollbar {
+            height: 10px;
+        }
+        .drawer-tray::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 5px;
+        }
+        .drawer-tray::-webkit-scrollbar-thumb {
+            background: #0d9488;
+            border-radius: 5px;
+        }
+        .drawer-tray::-webkit-scrollbar-thumb:hover {
+            background: #0f766e;
+        }
+
+        .slide-up {
+            animation: slideUp 0.4s ease-out;
+        }
+        @keyframes slideUp {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        
+        .animate-bounce-short {
+            animation: bounce-short 1s infinite;
+        }
+        @keyframes bounce-short {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen font-sans text-slate-800 flex flex-col overflow-hidden" id="main-body">
+
+    <!-- Modal de Identificación (Login) -->
+    <div id="login-modal" class="fixed inset-0 bg-teal-900 z-[200] flex items-center justify-center p-4">
+        <div class="bg-white rounded-[40px] p-10 max-w-md w-full shadow-2xl text-center border-b-8 border-teal-600">
+            <div class="text-5xl mb-6 text-teal-600">👤</div>
+            <h2 class="text-2xl font-black text-slate-800 mb-2 uppercase tracking-tight">Acceso Alumno</h2>
+            <p class="text-slate-500 text-sm mb-8">Introduce tu nombre completo para registrar tu práctica.</p>
+            
+            <input type="text" id="student-name-input" placeholder="Nombre y Apellidos..." 
+                   class="w-full p-4 rounded-2xl bg-slate-100 border-2 border-slate-200 mb-6 text-center text-lg font-bold focus:outline-none focus:border-teal-500 transition-colors">
+            
+            <button onclick="startGameAfterLogin()" 
+                    class="w-full bg-teal-600 text-white font-black py-4 rounded-2xl hover:bg-teal-700 transition-all transform hover:scale-105 shadow-xl uppercase tracking-widest">
+                Comenzar Práctica
+            </button>
+            
+            <p class="mt-8 text-[10px] text-slate-400 font-bold uppercase tracking-widest">Eva Cernuda. CIFP Cerdeño</p>
+        </div>
+    </div>
+
+    <header class="bg-teal-800 text-white p-4 shadow-xl flex justify-between items-center z-50">
+        <div class="flex items-center gap-3">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-green-400" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M16 2H8C7.44772 2 7 2.44772 7 3V8H2C1.44772 8 1 8.44772 1 9V15C1 15.5523 1.44772 16 2 16H7V21C7 21.5523 7.44772 22 8 22H16C16.5523 22 17 21.5523 17 21V16H22C22.5523 16 23 15.5523 23 15V9C23 8.44772 22.5523 8 22 8H17V3C17 2.44772 16.5523 2 16 2Z" />
+            </svg>
+            <div>
+                <h1 class="text-xl font-black uppercase tracking-tighter">Logística Farmacéutica</h1>
+                <p class="text-xs text-teal-200 uppercase font-bold" id="header-student-name">Identificando...</p>
+            </div>
+        </div>
+        
+        <div class="flex items-center gap-4">
+            <div class="hidden md:flex flex-col items-end mr-4">
+                <span class="text-[10px] text-teal-300 font-bold uppercase tracking-widest">Autoría</span>
+                <span class="text-sm font-bold text-white">Eva Cernuda. CIFP Cerdeño</span>
+            </div>
+            <div class="bg-teal-950 px-6 py-2 rounded-xl border border-teal-600 shadow-inner flex flex-col items-center">
+                <span class="text-[10px] text-teal-400 font-bold uppercase tracking-widest">Progreso Total</span>
+                <span class="text-2xl font-mono font-bold" id="score-display">0 / 100</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-6 overflow-y-auto lg:overflow-hidden">
+        
+        <section class="lg:col-span-4">
+            <div class="bg-white rounded-2xl shadow-lg p-6 border-b-8 border-teal-600 sticky top-4 overflow-hidden">
+                <div class="absolute top-0 right-0 p-2">
+                    <span class="bg-teal-100 text-teal-800 text-[10px] font-bold px-2 py-1 rounded tracking-widest">ACTIVO</span>
+                </div>
+                
+                <h2 class="text-sm font-bold text-slate-400 uppercase mb-6 tracking-widest">Medicamento a Clasificar</h2>
+                
+                <div id="active-med-container" class="flex justify-center min-h-[160px] items-center"></div>
+
+                <div class="mt-8 space-y-4">
+                    <div class="bg-amber-50 p-4 rounded-xl border border-amber-100">
+                        <p class="text-amber-800 text-xs leading-relaxed font-medium">
+                            <strong>Instrucción:</strong> Inserta la caja en la posición alfabética correcta según su <strong>Principio Activo</strong>.
+                        </p>
+                    </div>
+                    
+                    <div class="flex justify-between items-center bg-slate-50 p-3 rounded-lg border border-slate-200">
+                        <span class="text-xs font-bold text-slate-500 uppercase">Errores acumulados</span>
+                        <span id="mistakes-count" class="text-lg font-black text-red-500">0</span>
+                    </div>
+
+                    <div class="md:hidden text-center pt-4 border-t border-slate-100">
+                        <span class="text-[9px] text-slate-400 font-bold uppercase tracking-widest">Eva Cernuda. CIFP Cerdeño</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="lg:col-span-8 bg-slate-300 p-6 rounded-3xl shadow-inner border-4 border-slate-400 relative overflow-hidden flex flex-col">
+            <h2 class="text-center font-black text-slate-500 mb-6 uppercase tracking-[0.3em]">Cajonera Profesional</h2>
+            
+            <div class="grid grid-cols-2 md:grid-cols-3 gap-6 flex-1" id="armario-grid"></div>
+            
+            <div id="drawer-detail" class="hidden absolute inset-0 bg-slate-100 z-40 p-6 flex flex-col slide-up">
+                <div class="flex justify-between items-end mb-6 border-b-2 border-slate-200 pb-4">
+                    <div>
+                        <p class="text-teal-600 font-bold text-xs uppercase tracking-widest">Fármacos en Stock</p>
+                        <h2 class="text-4xl font-black text-slate-800" id="detail-title">CAJÓN</h2>
+                    </div>
+                    <button onclick="closeDrawer()" class="bg-slate-800 text-white p-3 rounded-xl hover:bg-red-600 transition-colors shadow-lg">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                    </button>
+                </div>
+                
+                <div class="flex-1 overflow-x-auto drawer-tray bg-white rounded-2xl shadow-inner border-2 border-slate-200 p-8 flex items-end gap-0 min-h-[300px]" id="drawer-contents"></div>
+                
+                <div class="mt-4 text-center">
+                    <p class="text-xs text-slate-400 font-bold uppercase tracking-widest italic">Desliza para ver todo el contenido</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal de Resultados -->
+    <div id="end-modal" class="fixed inset-0 bg-slate-950/90 hidden items-center justify-center z-[100] backdrop-blur-xl">
+        <div class="bg-white rounded-[40px] p-12 max-w-lg w-full text-center shadow-2xl mx-4 border-t-8 border-teal-500">
+            <div class="text-6xl mb-4">⚕️</div>
+            <h2 class="text-4xl font-black text-slate-800 mb-2">JORNADA COMPLETADA</h2>
+            <p class="text-slate-500 mb-4 uppercase tracking-widest font-bold">Datos sincronizados con la nube</p>
+            <p class="text-[10px] text-teal-600 font-bold uppercase mb-8">Eva Cernuda. CIFP Cerdeño</p>
+            
+            <div class="bg-slate-100 rounded-3xl p-6 mb-8 grid grid-cols-2 gap-4">
+                <div>
+                    <p class="text-xs text-slate-400 font-bold uppercase">Correctos</p>
+                    <p class="text-4xl font-black text-teal-600" id="final-score">0</p>
+                </div>
+                <div>
+                    <p class="text-xs text-slate-400 font-bold uppercase">Errores</p>
+                    <p class="text-4xl font-black text-red-500" id="final-mistakes">0</p>
+                </div>
+            </div>
+            
+            <p id="cloud-status" class="text-xs text-slate-400 mb-6 italic">Guardando resultados...</p>
+            
+            <button onclick="location.reload()" class="w-full bg-slate-900 text-white font-black py-5 rounded-2xl hover:bg-teal-600 transition-all transform hover:scale-105 shadow-xl uppercase tracking-widest">Reiniciar Sesión</button>
+        </div>
+    </div>
+
+    <script>
+        const drawerConfig = [
+            { id: 'AC', label: 'A - C', range: /^[A-CÁ]/i },
+            { id: 'DF', label: 'D - F', range: /^[D-F]/i },
+            { id: 'GL', label: 'G - L', range: /^[G-L]/i },
+            { id: 'MO', label: 'M - O', range: /^[M-OÓ]/i },
+            { id: 'PS', label: 'P - S', range: /^[P-S]/i },
+            { id: 'TZ', label: 'T - Z', range: /^[T-Z]/i }
+        ];
+
+        const realMeds = [
+            { name: 'Adiro', principle: 'Ácido Acetilsalicílico', desc: '100mg - 30 Comp.', color: 'bg-blue-300' },
+            { name: 'Almax', principle: 'Almagato', desc: '500mg - 48 Comp.', color: 'bg-white border-blue-400' },
+            { name: 'Amoxicilina EFG', principle: 'Amoxicilina', desc: '500mg - 20 Cáps.', color: 'bg-yellow-300' },
+            { name: 'Augmentine', principle: 'Amoxicilina/Ácido Clavulánico', desc: '875/125mg - 20 Comp.', color: 'bg-pink-300' },
+            { name: 'Atarax', principle: 'Hidroxizina', desc: '25mg - 25 Comp.', color: 'bg-green-100' },
+            { name: 'Atorvastatina EFG', principle: 'Atorvastatina', desc: '20mg - 28 Comp.', color: 'bg-slate-200' },
+            { name: 'Aspirina', principle: 'Ácido Acetilsalicílico', desc: '500mg - 20 Comp.', color: 'bg-red-400' },
+            { name: 'Azitromicina EFG', principle: 'Azitromicina', desc: '500mg - 3 Comp.', color: 'bg-blue-100' },
+            { name: 'Buscapina', principle: 'Butilescopolamina', desc: '10mg - 20 Drageas', color: 'bg-green-400' },
+            { name: 'Bebetina', principle: 'Paracetamol', desc: 'Jarabe Infantil', color: 'bg-orange-200' },
+            { name: 'Brufen', principle: 'Ibuprofeno', desc: '600mg - 40 Sobres', color: 'bg-blue-500' },
+            { name: 'Clexane', principle: 'Enoxaparina', desc: '40mg - 10 Jeringas', color: 'bg-red-500' },
+            { name: 'Clamoxyl', principle: 'Amoxicilina', desc: '1g - 12 Sobres', color: 'bg-yellow-500' },
+            { name: 'Condrosan', principle: 'Condroitín Sulfato', desc: '400mg - 60 Cáps.', color: 'bg-indigo-200' },
+            { name: 'Crestor', principle: 'Rosuvastatina', desc: '10mg - 28 Comp.', color: 'bg-yellow-100' },
+            { name: 'Dalsy', principle: 'Ibuprofeno', desc: '20mg/ml Jarabe', color: 'bg-orange-500' },
+            { name: 'Dexketoprofeno EFG', principle: 'Dexketoprofeno', desc: '25mg - 20 Sobres', color: 'bg-blue-50' },
+            { name: 'Diazepán EFG', principle: 'Diazepam', desc: '5mg - 30 Comp.', color: 'bg-slate-300' },
+            { name: 'Diclofenaco EFG', principle: 'Diclofenaco', desc: '50mg - 40 Comp.', color: 'bg-orange-100' },
+            { name: 'Duphalac', principle: 'Lactulosa', desc: 'Jarabe 200ml', color: 'bg-blue-100' },
+            { name: 'Ebastel Forte', principle: 'Ebastina', desc: '20mg - 20 Comp.', color: 'bg-pink-400' },
+            { name: 'Enalapril EFG', principle: 'Enalapril', desc: '20mg - 28 Comp.', color: 'bg-gray-100' },
+            { name: 'Enantyum', principle: 'Dexketoprofeno', desc: '25mg - 20 Comp.', color: 'bg-blue-200' },
+            { name: 'Esomeprazol EFG', principle: 'Esomeprazol', desc: '20mg - 28 Cáps.', color: 'bg-purple-200' },
+            { name: 'Eutirox', principle: 'Levotiroxina', desc: '100mcg - 100 Comp.', color: 'bg-white border-slate-300' },
+            { name: 'Flagyl', principle: 'Metronidazol', desc: '250mg - 20 Comp.', color: 'bg-green-500' },
+            { name: 'Fluoxetina EFG', principle: 'Fluoxetina', desc: '20mg - 28 Cáps.', color: 'bg-green-100' },
+            { name: 'Flumil 600', principle: 'Acetilcisteína', desc: '600mg - 20 Sobres', color: 'bg-teal-400' },
+            { name: 'Furosemida EFG', principle: 'Furosemida', desc: '40mg - 30 Comp.', color: 'bg-cyan-100' },
+            { name: 'Fosfocina', principle: 'Fosfomicina', desc: '500mg - 12 Cáps.', color: 'bg-red-100' },
+            { name: 'Gelocatil', principle: 'Paracetamol', desc: '1g - 20 Comp.', color: 'bg-blue-600' },
+            { name: 'Glucophage', principle: 'Metformina', desc: '850mg - 50 Comp.', color: 'bg-white border-red-500' },
+            { name: 'Gaviscon Forte', principle: 'Alginitato Sódico', desc: 'Sobres Suspensión', color: 'bg-pink-100' },
+            { name: 'Hidroxil', principle: 'Vitamina B1/B6/B12', desc: '30 Comp.', color: 'bg-pink-500' },
+            { name: 'Haldol', principle: 'Haloperidol', desc: '2mg/ml Gotas', color: 'bg-slate-400' },
+            { name: 'Ibuprofeno EFG', principle: 'Ibuprofeno', desc: '600mg - 40 Comp.', color: 'bg-blue-400' },
+            { name: 'Idalprem', principle: 'Lorazepam', desc: '1mg - 30 Comp.', color: 'bg-purple-50' },
+            { name: 'Iniston Tos', principle: 'Dextrometorfano', desc: 'Jarabe 200ml', color: 'bg-red-400' },
+            { name: 'Imodium', principle: 'Loperamida', desc: '2mg - 20 Cáps.', color: 'bg-green-200' },
+            { name: 'Jardiance', principle: 'Empagliflozina', desc: '10mg - 30 Comp.', color: 'bg-teal-100' },
+            { name: 'Kaletra', principle: 'Lopinavir/Ritonavir', desc: '200/50mg - 120 Comp.', color: 'bg-yellow-400' },
+            { name: 'Keral', principle: 'Dexketoprofeno', desc: '25mg - 20 Sobres', color: 'bg-cyan-200' },
+            { name: 'Lexatin', principle: 'Bromazepam', desc: '1.5mg - 30 Cáps.', color: 'bg-indigo-400' },
+            { name: 'Lantus', principle: 'Insulina Glargina', desc: 'Solo Plumas', color: 'bg-slate-100' },
+            { name: 'Levitra', principle: 'Vardenafilo', desc: '10mg - 4 Comp.', color: 'bg-orange-300' },
+            { name: 'Loperamida EFG', principle: 'Loperamida', desc: '2mg - 20 Cáps.', color: 'bg-green-50' },
+            { name: 'Lorazepam EFG', principle: 'Lorazepam', desc: '1mg - 50 Comp.', color: 'bg-purple-100' },
+            { name: 'Loratadina EFG', principle: 'Loratadina', desc: '10mg - 20 Comp.', color: 'bg-blue-100' },
+            { name: 'Metformina EFG', principle: 'Metformina', desc: '850mg - 50 Comp.', color: 'bg-red-200' },
+            { name: 'Metamizol EFG', principle: 'Metamizol', desc: '575mg - 20 Cáps.', color: 'bg-red-500' },
+            { name: 'Mormina', principle: 'Morfina', desc: '10mg - 20 Ampollas', color: 'bg-slate-900 text-white' },
+            { name: 'Movicol', principle: 'Macrogol', desc: '20 Sobres', color: 'bg-green-100' },
+            { name: 'Nolotil', principle: 'Metamizol Magnésico', desc: '575mg - 20 Cáps.', color: 'bg-red-600' },
+            { name: 'Naproxeno EFG', principle: 'Naproxeno', desc: '500mg - 40 Comp.', color: 'bg-blue-50' },
+            { name: 'Normovite', principle: 'Ácido Fólico', desc: '5mg - 28 Comp.', color: 'bg-yellow-200' },
+            { name: 'Nasonex', principle: 'Mometasona', desc: 'Spray Nasal', color: 'bg-blue-200' },
+            { name: 'Omeprazol EFG', principle: 'Omeprazol', desc: '20mg - 28 Cáps.', color: 'bg-slate-500' },
+            { name: 'Orfidal', principle: 'Lorazepam', desc: '1mg - 50 Comp.', color: 'bg-purple-200' },
+            { name: 'Olmetec', principle: 'Olmesartán', desc: '20mg - 28 Comp.', color: 'bg-orange-200' },
+            { name: 'Optovite', principle: 'Cianocobalamina', desc: 'B12 Inyectable', color: 'bg-red-100' },
+            { name: 'Paracetamol EFG', principle: 'Paracetamol', desc: '1g - 40 Comp.', color: 'bg-blue-400' },
+            { name: 'Pantoprazol EFG', principle: 'Pantoprazol', desc: '20mg - 28 Comp.', color: 'bg-teal-200' },
+            { name: 'Pariet', principle: 'Rabeprazol', desc: '20mg - 28 Comp.', color: 'bg-yellow-100' },
+            { name: 'Primperan', principle: 'Metoclopramida', desc: '10mg - 30 Comp.', color: 'bg-green-300' },
+            { name: 'Polaramine', principle: 'Dexclorfeniramina', desc: '2mg - 20 Comp.', color: 'bg-pink-100' },
+            { name: 'Prednisona EFG', principle: 'Prednisona', desc: '5mg - 30 Comp.', color: 'bg-white border-slate-400' },
+            { name: 'Quetiapina EFG', principle: 'Quetiapina', desc: '25mg - 30 Comp.', color: 'bg-purple-400' },
+            { name: 'Quercus', principle: 'Ácido Tánico', desc: 'Solución Tópica', color: 'bg-amber-100' },
+            { name: 'Rivotril', principle: 'Clonazepam', desc: '2mg - 60 Comp.', color: 'bg-orange-100' },
+            { name: 'Ramipril EFG', principle: 'Ramipril', desc: '5mg - 28 Comp.', color: 'bg-slate-200' },
+            { name: 'Relpax', principle: 'Eletriptán', desc: '40mg - 6 Comp.', color: 'bg-blue-300' },
+            { name: 'Roacutan', principle: 'Isotretinoína', desc: '20mg - 50 Cáps.', color: 'bg-white border-red-400' },
+            { name: 'Salbutamol EFG', principle: 'Salbutamol', desc: 'Inhalador 100mcg', color: 'bg-blue-200' },
+            { name: 'Seguril', principle: 'Furosemida', desc: '40mg - 30 Comp.', color: 'bg-cyan-500' },
+            { name: 'Simvastatina EFG', principle: 'Simvastatina', desc: '20mg - 28 Comp.', color: 'bg-slate-300' },
+            { name: 'Sintrom', principle: 'Acenocumarol', desc: '4mg - 20 Comp.', color: 'bg-pink-500' },
+            { name: 'Spasmoctyl', principle: 'Otilonio Bromuro', desc: '40mg - 30 Comp.', color: 'bg-orange-400' },
+            { name: 'Seretide', principle: 'Salmeterol/Fluticasona', desc: 'Accuhaler', color: 'bg-purple-300' },
+            { name: 'Serevent', principle: 'Salmeterol', desc: 'Inhalador', color: 'bg-green-100' },
+            { name: 'Tamsulosina EFG', principle: 'Tamsulosina', desc: '0.4mg - 30 Cáps.', color: 'bg-blue-50' },
+            { name: 'Torecan', principle: 'Tiethylperazina', desc: '6.5mg - 20 Grageas', color: 'bg-yellow-200' },
+            { name: 'Trankimazin', principle: 'Alprazolam', desc: '0.5mg - 30 Comp.', color: 'bg-purple-300' },
+            { name: 'Tramadol EFG', principle: 'Tramadol', desc: '50mg - 20 Cáps.', color: 'bg-slate-400' },
+            { name: 'Tardyferon', principle: 'Sulfato Ferroso', desc: '80mg - 30 Comp.', color: 'bg-pink-300' },
+            { name: 'Urbason', principle: 'Metilprednisolona', desc: '4mg - 30 Comp.', color: 'bg-gray-100' },
+            { name: 'Urocrin', principle: 'Arándano Rojo', desc: '30 Cáps.', color: 'bg-red-800 text-white' },
+            { name: 'Unitest', principle: 'Test Embarazo', desc: '1 Unidad', color: 'bg-purple-100' },
+            { name: 'Ventolín', principle: 'Salbutamol', desc: 'Inhalador 100mcg', color: 'bg-blue-200' },
+            { name: 'Valsartán EFG', principle: 'Valsartán', desc: '80mg - 28 Comp.', color: 'bg-orange-100' },
+            { name: 'Valium', principle: 'Diazepam', desc: '5mg - 30 Comp.', color: 'bg-blue-100' },
+            { name: 'Vandral Retard', principle: 'Venlafaxina', desc: '75mg - 30 Cáps.', color: 'bg-pink-200' },
+            { name: 'Voltaren Emulgel', principle: 'Diclofenaco Dietilamonio', desc: 'Gel Tópico', color: 'bg-orange-300' },
+            { name: 'Xarelto', principle: 'Rivaroxabán', desc: '20mg - 28 Comp.', color: 'bg-red-200' },
+            { name: 'Xumadol', principle: 'Paracetamol', desc: '1g - 20 Sobres', color: 'bg-blue-400' },
+            { name: 'Zinnat', principle: 'Cefuroxima', desc: '500mg - 10 Comp.', color: 'bg-purple-400' },
+            { name: 'Zolpidem EFG', principle: 'Zolpidem', desc: '10mg - 30 Comp.', color: 'bg-slate-200' },
+            { name: 'Zyloric', principle: 'Alopurinol', desc: '300mg - 30 Comp.', color: 'bg-white border-blue-500' },
+            { name: 'Zyrtec', principle: 'Cetirizina', desc: '10mg - 20 Comp.', color: 'bg-blue-50' },
+            { name: 'Zitromax', principle: 'Azitromicina', desc: '500mg - 3 Comp.', color: 'bg-blue-300' },
+            { name: 'Zarzend', principle: 'Simvastatina', desc: '20mg - 28 Comp.', color: 'bg-slate-100' }
+        ];
+
+        let gameQueue = [];
+        let drawerContents = { AC: [], DF: [], GL: [], MO: [], PS: [], TZ: [] };
+        let currentIndex = 0;
+        let mistakes = 0;
+        let activeDrawerId = null;
+        let studentName = "";
+
+        function startGameAfterLogin() {
+            const input = document.getElementById('student-name-input');
+            if (input.value.trim().length < 3) {
+                input.classList.add('shake-animation');
+                setTimeout(() => input.classList.remove('shake-animation'), 400);
+                return;
+            }
+            studentName = input.value.trim();
+            document.getElementById('header-student-name').textContent = `Alumno: ${studentName}`;
+            document.getElementById('login-modal').classList.add('hidden');
+            document.getElementById('main-body').classList.remove('overflow-hidden');
+            initGame();
+        }
+
+        function initGame() {
+            const shuffled = [...realMeds].sort(() => Math.random() - 0.5);
+            drawerConfig.forEach(conf => {
+                const validMeds = shuffled.filter(m => conf.range.test(m.principle));
+                const initial = validMeds.splice(0, 2);
+                drawerContents[conf.id] = initial.sort((a, b) => a.principle.localeCompare(b.principle, 'es'));
+                initial.forEach(med => {
+                    const idx = shuffled.indexOf(med);
+                    if (idx > -1) shuffled.splice(idx, 1);
+                });
+            });
+            gameQueue = shuffled.slice(0, 88); 
+            renderArmario();
+            renderActiveMed();
+            updateStats();
+        }
+
+        function renderArmario() {
+            const grid = document.getElementById('armario-grid');
+            grid.innerHTML = '';
+            drawerConfig.forEach(conf => {
+                const div = document.createElement('div');
+                div.className = "bg-slate-400 h-32 rounded-xl border-b-8 border-r-4 border-slate-500 flex flex-col items-center justify-center cursor-pointer hover:bg-teal-700 hover:border-teal-900 transition-all group relative overflow-hidden";
+                div.onclick = () => openDrawer(conf.id);
+                div.innerHTML = `
+                    <div class="w-12 h-1.5 bg-slate-600 rounded-full mb-4 group-hover:bg-teal-300 shadow-inner"></div>
+                    <div class="bg-white px-5 py-1.5 rounded-lg shadow-md border border-slate-300 font-black text-slate-700 text-lg group-hover:scale-110 transition-transform">${conf.label}</div>
+                    <div class="absolute bottom-2 right-3 text-[9px] text-slate-200 font-black uppercase tracking-tighter opacity-60">Items: ${drawerContents[conf.id].length}</div>
+                `;
+                grid.appendChild(div);
+            });
+        }
+
+        function renderActiveMed() {
+            const container = document.getElementById('active-med-container');
+            if (currentIndex >= gameQueue.length) {
+                showFinal();
+                return;
+            }
+            const med = gameQueue[currentIndex];
+            container.innerHTML = `
+                <div class="bg-white border-2 border-slate-200 rounded-2xl shadow-2xl w-64 h-36 flex flex-col overflow-hidden animate-bounce-short">
+                    <div class="h-4 ${med.color} w-full"></div>
+                    <div class="p-4 flex flex-col justify-between flex-1">
+                        <div>
+                            <h4 class="font-black text-2xl leading-none text-slate-800 tracking-tighter">${med.name}</h4>
+                            <div class="bg-teal-50 text-teal-700 text-[11px] font-black px-2 py-0.5 rounded mt-2 inline-block uppercase">P.A.: ${med.principle}</div>
+                        </div>
+                        <p class="text-[10px] text-slate-400 font-bold">${med.desc}</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        function openDrawer(id) {
+            activeDrawerId = id;
+            const conf = drawerConfig.find(c => c.id === id);
+            document.getElementById('detail-title').textContent = `CAJÓN ${conf.label}`;
+            document.getElementById('drawer-detail').classList.remove('hidden');
+            renderDrawerContents();
+        }
+
+        function closeDrawer() {
+            document.getElementById('drawer-detail').classList.add('hidden');
+            activeDrawerId = null;
+        }
+
+        function renderDrawerContents() {
+            const container = document.getElementById('drawer-contents');
+            container.innerHTML = '';
+            const items = drawerContents[activeDrawerId];
+            const createInsertBtn = (index) => {
+                const btn = document.createElement('button');
+                btn.className = "z-10 w-8 h-8 rounded-full bg-teal-500 text-white font-black text-xl shadow-lg hover:scale-125 transition-transform shrink-0 flex items-center justify-center border-2 border-white -mx-2 mb-20";
+                btn.innerHTML = "+";
+                btn.onclick = (e) => { e.stopPropagation(); attemptPlacement(index); };
+                return btn;
+            };
+            container.appendChild(createInsertBtn(0));
+            items.forEach((med, i) => {
+                const box = document.createElement('div');
+                box.className = `med-box-vertical ${med.color} border-x border-t border-white/40 flex items-center justify-center p-2 relative shrink-0`;
+                box.innerHTML = `<div class="text-[9px] font-black uppercase tracking-widest text-center">${med.principle}</div>`;
+                container.appendChild(box);
+                container.appendChild(createInsertBtn(i + 1));
+            });
+        }
+
+        function attemptPlacement(index) {
+            const med = gameQueue[currentIndex];
+            const conf = drawerConfig.find(c => c.id === activeDrawerId);
+            if (!conf.range.test(med.principle)) { triggerError(); return; }
+            const list = drawerContents[activeDrawerId];
+            const prev = list[index - 1] ? list[index - 1].principle.toLowerCase() : null;
+            const next = list[index] ? list[index].principle.toLowerCase() : null;
+            const current = med.principle.toLowerCase();
+            let valid = true;
+            if (prev && current.localeCompare(prev, 'es') < 0) valid = false;
+            if (next && current.localeCompare(next, 'es') > 0) valid = false;
+            if (valid) {
+                playSound('success');
+                drawerContents[activeDrawerId].splice(index, 0, med);
+                currentIndex++;
+                updateStats();
+                renderArmario();
+                renderDrawerContents();
+                renderActiveMed();
+            } else { triggerError(); }
+        }
+
+        function triggerError() {
+            mistakes++;
+            updateStats();
+            playSound('error');
+            const detail = document.getElementById('drawer-detail');
+            detail.classList.add('shake-animation');
+            setTimeout(() => detail.classList.remove('shake-animation'), 400);
+        }
+
+        function updateStats() {
+            document.getElementById('score-display').textContent = `${currentIndex} / ${gameQueue.length}`;
+            document.getElementById('mistakes-count').textContent = mistakes;
+        }
+
+        function showFinal() {
+            document.getElementById('final-score').textContent = currentIndex;
+            document.getElementById('final-mistakes').textContent = mistakes;
+            document.getElementById('end-modal').classList.remove('hidden');
+            document.getElementById('end-modal').classList.add('flex');
+            
+            // LLAMADA A GOOGLE APPS SCRIPT CON NOMBRE DE ALUMNO
+            if (typeof google !== 'undefined') {
+                google.script.run
+                    .withSuccessHandler((msg) => {
+                      document.getElementById('cloud-status').textContent = msg;
+                      document.getElementById('cloud-status').className = "text-xs text-teal-600 font-bold mb-6";
+                    })
+                    .withFailureHandler((err) => {
+                      document.getElementById('cloud-status').textContent = "Error al conectar con la hoja.";
+                      document.getElementById('cloud-status').className = "text-xs text-red-500 font-bold mb-6";
+                    })
+                    .registrarResultados({
+                      alumno: studentName,
+                      aciertos: currentIndex,
+                      errores: mistakes,
+                      total: gameQueue.length + 12 
+                    });
+            } else {
+                document.getElementById('cloud-status').textContent = "Modo Local: No se guardarán los datos.";
+            }
+        }
+
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+        function playSound(type) {
+            try {
+                if (!audioCtx) audioCtx = new AudioContext();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain); gain.connect(audioCtx.destination);
+                if (type === 'success') {
+                    osc.frequency.setValueAtTime(500, audioCtx.currentTime);
+                    osc.start(); osc.stop(audioCtx.currentTime + 0.1);
+                } else {
+                    osc.type = 'square'; osc.frequency.setValueAtTime(100, audioCtx.currentTime);
+                    osc.start(); osc.stop(audioCtx.currentTime + 0.2);
+                }
+            } catch(e) { console.log("Audio no soportado"); }
+        }
+
+        // Ya no llamamos a initGame aquí, se llama tras el login
+    </script>
+</body>
+</html>
